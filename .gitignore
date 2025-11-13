@@ -1,0 +1,10 @@
+__pycache__/
+logs/
+data/
+outputs/
+plots/
+checkpoints/
+*.pt
+*.png
+*.ipynb
+*.csv

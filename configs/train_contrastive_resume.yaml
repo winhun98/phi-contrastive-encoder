@@ -1,0 +1,136 @@
+# Configuration for Resuming Training from Best Checkpoint
+# Resume from epoch 60 with improved strategies
+# Usage: python -m src.cli.train_contrastive_patch --config configs/train_contrastive_resume.yaml --resume checkpoints/contrastive/best.pt
+
+seed: 42
+
+# Paths
+paths:
+  tensor_root: "data/tensor"
+  train_split: "data/train_split.txt"
+  val_split: "data/val_split.txt"
+  atlas_root: "data/atlas"
+  atlas_file: "atlas_prob_21ch.pt"
+
+# Data
+data:
+  split_ratio: 0.8
+  num_workers: 4
+  persistent_workers: true
+  prefetch_factor: 2
+
+# Patch sampling - INCREASED for more diversity
+patch:
+  per_patient: 32  # Increased from 24 - more patches per patient
+  cache_full_channels: false
+  cache_stats: true
+
+# Sampler configuration
+sampler:
+  patch_size: 80
+  margin: 8
+  mix_uniform_ratio: 0.5  # Changed from 0.6 - more energy-weighted sampling
+  energy_weights: [1.0, 0.7, 0.3]
+  energy_preblur_sigma: 0.0
+  energy_half_res: true
+  eps: 1.0e-06
+
+# Transform configuration
+transform:
+  add_magnitude: true
+  add_logj: true
+  add_curlnorm: true
+  gaussian_preblur_sigma: 0.0
+  deriv_half_res: false
+  clip_low: 0.001
+  clip_high: 0.999
+  compute_stats_on_all_channels: true
+
+# Augmentation - ENABLED for better generalization
+augmentation:
+  enable: true
+  rotation_deg: 6.0
+  scale_range: [0.98, 1.02]
+  translation_range: 0.02
+  elastic_enabled: true
+  elastic_rms: 0.02
+  elastic_grid_spacing: 16
+  elastic_std: 0.30
+
+# Model configuration - INCREASED regularization
+model:
+  encoder_in_ch: 14
+  encoder_chs: [64, 128, 256, 512]
+  z_dim: 256
+  decoder_out_ch: 3
+  projector_hidden: 512
+  projector_out: 128
+  atlas_in_ch: 21
+  atlas_c_prior: 8
+  alpha: 0.25
+  dropout_channel: 0.3  # Increased from 0.2 - stronger regularization
+  dropout_spatial: 0.3  # Increased from 0.2
+
+# Loss configuration - ADJUSTED temperature
+loss:
+  use_contrastive: true
+  w_contrastive: 1.0
+  temperature: 0.10  # Increased from 0.07 - slightly easier learning (less hard negatives)
+  use_reconstruction: false
+  w_recon: 1.0
+  ae_loss:
+    w_recon: 1.0
+    w_smooth: 1.0e-2
+    w_jac_lower: 1.0e-3
+    w_div: 5.0e-4
+    w_curl: 5.0e-4
+    jacobian_tau: -1.0
+    recon_mode: "l2"
+    charbonnier_eps: 1.0e-3
+    use_roi_weights: false
+    eps: 1.0e-6
+
+# Optimizer configuration - RESTARTED learning rate with warmup
+optim:
+  lr_enc: 1.0e-4  # REDUCED from 3e-4 - restart with lower lr for fine-tuning
+  lr_dec: 2.0e-4  # Proportionally reduced
+  weight_decay: 2.0e-4  # INCREASED from 1e-4 - stronger weight decay
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+  # Scheduler - LONGER warmup and different schedule
+  warmup_steps: 200  # Doubled from 100 - gentler warmup
+  max_steps: 100000
+
+# Training configuration
+train:
+  device: null
+  batch_size: 14
+  val_batch_size: 14
+  
+  epochs: 150  # Extended from 100 - give more time to improve
+  grad_clip: 1.0
+  amp: true
+  
+  ema_decay: 0.999
+  validate_every: 3  # More frequent validation (from 5) to catch improvements early
+  log_every: 5
+  accum_steps: 1
+  
+  ckpt_dir: "checkpoints/contrastive_resume"  # Different directory to avoid overwrite
+  ckpt_best_by: "val_contrastive"
+  
+  max_nan_skip: 10
+  nan_skip_enabled: true
+  
+  # MoCo configuration
+  use_queue: true
+  queue_size: 8192
+  momentum: 0.999
+
+# Logging
+log:
+  use_wandb: false
+  project: "disp_encoder_contrastive_resume"
+  run_name: "resume_from_epoch60"
+
+
